@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { createProject, TEMPLATES } from '../src/model/project';
+import { sanitizeProject } from '../src/model/persistence';
+import { LESSONS } from '../src/tutorials/lessons';
+import { guessLoopBpm } from '../src/ui/samples';
+import type { TemplateId } from '../src/types';
+
+describe('templates', () => {
+  it.each(TEMPLATES.map((t) => t.id))('template %s builds a consistent project', (id) => {
+    const p = createProject(id as TemplateId);
+    expect(p.tracks.length).toBeGreaterThan(0);
+    for (const pat of p.patterns) {
+      for (const t of p.tracks) {
+        expect(pat.steps[t.id], `${id}/${pat.name}/${t.name}`).toHaveLength(pat.bars * 16);
+      }
+    }
+    for (const sid of p.song) expect(p.patterns.some((x) => x.id === sid)).toBe(true);
+    expect(p.patterns.some((x) => x.id === p.currentPatternId)).toBe(true);
+  });
+  it('standard track names exist for tutorials', () => {
+    const names = createProject('blank').tracks.map((t) => t.name);
+    for (const n of ['Kick', 'Snare', 'Hats', 'Open Hat', 'Ride', 'Crash', 'Break', 'Sub', 'Reese']) expect(names).toContain(n);
+  });
+  it('bass notes in templates are in a sensible range', () => {
+    for (const t of TEMPLATES) {
+      const p = createProject(t.id);
+      for (const track of p.tracks.filter((x) => x.kind === 'bass')) {
+        for (const pat of p.patterns) {
+          for (const s of pat.steps[track.id]) if (s.on) expect(s.note).toBeGreaterThanOrEqual(24);
+        }
+      }
+    }
+  });
+});
+
+describe('sanitizeProject', () => {
+  it('round-trips a project through JSON', () => {
+    const p = createProject('neuro');
+    const back = sanitizeProject(JSON.parse(JSON.stringify(p)));
+    expect(back.bpm).toBe(p.bpm);
+    expect(back.patterns).toHaveLength(p.patterns.length);
+  });
+  it('rejects junk', () => {
+    expect(() => sanitizeProject({ hello: 1 })).toThrow();
+    expect(() => sanitizeProject(null)).toThrow();
+  });
+  it('repairs missing lanes and bad song references', () => {
+    const p = createProject('twoStep');
+    const raw = JSON.parse(JSON.stringify(p));
+    delete raw.patterns[0].steps[p.tracks[0].id];
+    raw.song.push('nope');
+    raw.bpm = 9999;
+    const fixed = sanitizeProject(raw);
+    expect(fixed.patterns[0].steps[p.tracks[0].id]).toHaveLength(16);
+    expect(fixed.song).not.toContain('nope');
+    expect(fixed.bpm).toBe(220);
+  });
+});
+
+describe('lessons', () => {
+  it('reference only real tracks, templates and 16-step lanes', () => {
+    const names = new Set(createProject('blank').tracks.map((t) => t.name));
+    const templates = new Set(TEMPLATES.map((t) => t.id));
+    for (const l of LESSONS) {
+      expect(l.blocks.length).toBeGreaterThan(3);
+      let loaded = l.id === 'welcome';
+      for (const b of l.blocks) {
+        if (b.type === 'loadTemplate') {
+          expect(templates.has(b.template), `${l.id}: ${b.template}`).toBe(true);
+          loaded = true;
+        }
+        if (b.type === 'setSteps') {
+          expect(loaded, `${l.id} sets steps before loading a template`).toBe(true);
+          expect(names.has(b.trackName), `${l.id}: ${b.trackName}`).toBe(true);
+          expect(b.pattern.replace(/[\s|]/g, '').length, `${l.id}: ${b.pattern}`).toBe(16);
+        }
+        if (b.type === 'quiz') expect(b.answer).toBeLessThan(b.choices.length);
+      }
+    }
+    const ids = LESSONS.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('guessLoopBpm', () => {
+  it('finds the tempo of a 2-bar loop', () => {
+    const twoBarsAt170 = (60 / 170) * 8;
+    expect(guessLoopBpm(twoBarsAt170)).toBe(170);
+  });
+});
