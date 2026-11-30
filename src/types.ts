@@ -18,7 +18,8 @@ export type DrumSoundId =
   | 'crash'
   | 'tomLow'
   | 'tomHigh'
-  | 'shaker';
+  | 'shaker'
+  | 'cowbell';
 
 export type BassSynthType = 'reese' | 'sub' | 'wobble' | 'hoover';
 

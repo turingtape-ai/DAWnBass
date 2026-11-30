@@ -38,7 +38,7 @@ export function renderSamplesView(app: App): HTMLElement {
       'div',
       { class: 'note' },
       el('b', {}, 'About the Amen break. '),
-      'The famous break is a 1969 recording by The Winstons and is not included here. The built-in "Amen Homage" is synthesized from scratch in the same spirit. If you own a copy of a classic break, import it and set its BPM so the chopper locks it to your grid.',
+      'The famous break is a 1969 recording by The Winstons and is not included here. The eight built-in breaks are synthesized from scratch in the spirit of the classics (including one with a cowbell on every beat). If you own a copy of a real break, import it and set its BPM so the chopper locks it to your grid.',
     ),
   );
 }

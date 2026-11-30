@@ -3,21 +3,19 @@
 // user imports use their own ids.
 
 import { DRUM_SOUNDS, getDrumBuffer } from './drumSynth';
-import { renderAmenHomage } from './breakRender';
+import { BREAKS, renderBreak } from './breakRender';
 import type { SampleRef } from '../types';
 
 export const BUILTIN_BREAK_ID = 'builtin:amen';
 export const BUILTIN_BREAK_BPM = 170;
 
-export const BUILTIN_SAMPLES: SampleRef[] = [
-  {
-    id: BUILTIN_BREAK_ID,
-    name: 'Amen Homage (synth break, 2 bars)',
-    durationSec: (60 / BUILTIN_BREAK_BPM) * 8,
-    builtin: true,
-    bpm: BUILTIN_BREAK_BPM,
-  },
-];
+export const BUILTIN_SAMPLES: SampleRef[] = BREAKS.map((b) => ({
+  id: b.id,
+  name: b.name,
+  durationSec: (60 / BUILTIN_BREAK_BPM) * 8,
+  builtin: true,
+  bpm: BUILTIN_BREAK_BPM,
+}));
 
 class Library {
   private buffers = new Map<string, AudioBuffer>();
@@ -33,7 +31,11 @@ class Library {
             this.buffers.set(`drum:${d.id}`, await getDrumBuffer(d.id));
           }),
         );
-        this.buffers.set(BUILTIN_BREAK_ID, await renderAmenHomage(BUILTIN_BREAK_BPM));
+        await Promise.all(
+          BREAKS.map(async (b) => {
+            this.buffers.set(b.id, await renderBreak(b, BUILTIN_BREAK_BPM));
+          }),
+        );
         this.emit();
       })();
     }

@@ -3,6 +3,8 @@ import { createProject, TEMPLATES } from '../src/model/project';
 import { sanitizeProject } from '../src/model/persistence';
 import { LESSONS } from '../src/tutorials/lessons';
 import { guessLoopBpm } from '../src/ui/samples';
+import { BREAKS } from '../src/audio/breakRender';
+import { DRUM_SOUNDS } from '../src/audio/drumSynth';
 import type { TemplateId } from '../src/types';
 
 describe('templates', () => {
@@ -86,5 +88,22 @@ describe('guessLoopBpm', () => {
   it('finds the tempo of a 2-bar loop', () => {
     const twoBarsAt170 = (60 / 170) * 8;
     expect(guessLoopBpm(twoBarsAt170)).toBe(170);
+  });
+});
+
+describe('break bank', () => {
+  it('has eight distinct two-bar breaks', () => {
+    expect(BREAKS).toHaveLength(8);
+    expect(new Set(BREAKS.map((b) => b.id)).size).toBe(8);
+    for (const b of BREAKS) for (const h of b.hits) expect(h.step).toBeLessThan(32);
+  });
+  it('includes a cowbell break with the bell on every beat', () => {
+    const cb = BREAKS.find((b) => b.id === 'builtin:cowbell')!;
+    const bellSteps = cb.hits.filter((h) => h.sound === 'cowbell').map((h) => h.step);
+    for (const beat of [0, 4, 8, 12, 16, 20, 24, 28]) expect(bellSteps).toContain(beat);
+  });
+  it('has a cowbell in the kit and in the standard tracks', () => {
+    expect(DRUM_SOUNDS.some((d) => d.id === 'cowbell')).toBe(true);
+    expect(createProject('blank').tracks.some((t) => t.name === 'Cowbell')).toBe(true);
   });
 });

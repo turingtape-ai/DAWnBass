@@ -221,14 +221,37 @@ export function defaultsFor(track: Track, pat: Pattern, i: number): Partial<Step
 }
 
 function addDrum(app: App) {
-  const sound = prompt(`Drum sound (${DRUM_SOUNDS.map((d) => d.id).join(', ')})`, 'clap') as DrumSoundId | null;
-  if (!sound) return;
-  const def = DRUM_SOUNDS.find((d) => d.id === sound);
-  if (!def) {
-    app.store.toast('Unknown drum sound');
-    return;
-  }
-  app.addTrack(drumTrack(def.name, def.id, TRACK_COLORS.sample));
+  const dlg = el('dialog', { class: 'dialog' }) as HTMLDialogElement;
+  const close = () => {
+    dlg.close();
+    dlg.remove();
+  };
+  const colors = Object.values(TRACK_COLORS);
+  dlg.append(
+    el('div', { class: 'dialog-head' }, el('h2', {}, 'Add a drum track'), button(icons.close, close, { class: 'icon-btn', 'aria-label': 'Close' })),
+    el('p', { class: 'muted' }, 'Tap a sound to hear it; tap "Add" to give it a lane.'),
+    el(
+      'div',
+      { class: 'sound-grid' },
+      DRUM_SOUNDS.map((d, i) => {
+        const t = drumTrack(d.name, d.id as DrumSoundId, colors[i % colors.length]);
+        return el(
+          'div',
+          { class: 'sound-item', style: { '--c': t.color } },
+          button(d.name, () => app.engine.previewBuffer(`drum:${d.id}`), { class: 'sound-name' }),
+          button('Add', () => {
+            app.addTrack(t);
+            close();
+          }, { class: 'small' }),
+        );
+      }),
+    ),
+  );
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) close();
+  });
+  document.body.appendChild(dlg);
+  dlg.showModal();
 }
 
 function addSample(app: App) {

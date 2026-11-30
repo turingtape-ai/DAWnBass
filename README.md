@@ -16,7 +16,9 @@ A drum & bass and jungle DAW that runs in the browser, on a PC or a phone, with 
 
 ## The sounds
 
-No recordings ship with the app. The drum kit (kicks, snares, hats, ride, crash, toms, clap, rim, shaker) is synthesized at load time with the Web Audio API and rendered into buffers, so it behaves like samples: pitchable, choppable, reversible. The built-in two-bar "Amen Homage" break is built from that kit in the spirit of the original. The real Amen break is a 1969 recording by The Winstons and is copyrighted, so it is not included; if you own a copy, import it in the Samples view and set its BPM.
+No recordings ship with the app. The drum kit (kicks, snares, hats, ride, crash, toms, clap, rim, shaker, cowbell) is synthesized at load time with the Web Audio API and rendered into buffers, so it behaves like samples: pitchable, choppable, reversible.
+
+Eight two-bar breakbeats are built from that kit at load and appear in the chopper's source list and the Samples view: Amen Homage, Think Homage, Apache Homage, Funky Drummer Homage, Cowbell Jam (a bell on every beat), Hot Pants Homage, Shaker Strut and Clean Two-Step. They are original recreations in the spirit of the classics. The real Amen break is a 1969 recording by The Winstons and is copyrighted, so it is not included; if you own a copy, import it in the Samples view and set its BPM.
 
 ## Run it
 

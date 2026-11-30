@@ -17,6 +17,8 @@ export class App {
   readonly store: Store;
   readonly engine: Engine;
   readonly scheduler: Scheduler;
+  /** Exposed for the chopper waveform and for debugging. */
+  readonly library = library;
   private playheadListeners = new Set<(e: StepEvent) => void>();
 
   constructor(project: Project) {

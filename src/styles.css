@@ -246,6 +246,9 @@ button.small.on { background: var(--accent2); color: #062a20; }
 .dialog { background: var(--bg2); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(720px, 94vw); }
 .dialog::backdrop { background: rgba(0,0,0,0.6); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
+.sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sound-item { display: flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 8px; padding: 4px; }
+.sound-item .sound-name { flex: 1; text-align: left; border: 0; background: none; }
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .template-card { display: grid; gap: 4px; text-align: left; padding: 12px; }
 .template-card small { color: var(--muted); font-size: 12px; }

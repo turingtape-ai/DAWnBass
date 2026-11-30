@@ -16,6 +16,7 @@ export const TRACK_COLORS = {
   openHat: '#c7f464',
   ride: '#5df2c2',
   crash: '#5dc9ff',
+  cowbell: '#ffa15d',
   break: '#ff7ad9',
   sub: '#9d7bff',
   reese: '#6d8cff',
@@ -72,6 +73,7 @@ export function standardTracks(): Track[] {
     drumTrack('Open Hat', 'hatOpen', TRACK_COLORS.openHat, { gain: 0.45, pan: 0.25 }),
     drumTrack('Ride', 'ride', TRACK_COLORS.ride, { gain: 0.35, pan: -0.3 }),
     drumTrack('Crash', 'crash', TRACK_COLORS.crash, { gain: 0.5, reverbSend: 0.2 }),
+    drumTrack('Cowbell', 'cowbell', TRACK_COLORS.cowbell, { gain: 0.5, pan: -0.2 }),
     breakTrack('Break'),
     bassTrack('Sub', 'sub', TRACK_COLORS.sub, { gain: 0.9 }),
     bassTrack('Reese', 'reese', TRACK_COLORS.reese, { gain: 0.55, cutoff: 6000 }),
@@ -235,6 +237,7 @@ export function createProject(template: TemplateId = 'twoStep'): Project {
         { track: 'Snare', lane: '....x.......x...' },
         { track: 'Hats', lane: '..x...x...x...x.' },
         { track: 'Open Hat', lane: '..............x.' },
+        { track: 'Cowbell', lane: 'x...x...x...x...' },
         { track: 'Sub', lane: 'x.t.t.t.t.t.t.t.', note: 29 },
         { track: 'Reese', lane: 'x.x...x.x...x.x.', notes: [41, 41, 44, 41, 46, 48] },
       ]);

@@ -21,6 +21,7 @@ export const DRUM_SOUNDS: { id: DrumSoundId; name: string; short: string }[] = [
   { id: 'tomLow', name: 'Low Tom', short: 'TL' },
   { id: 'tomHigh', name: 'High Tom', short: 'TH' },
   { id: 'shaker', name: 'Shaker', short: 'SHK' },
+  { id: 'cowbell', name: 'Cowbell', short: 'CB' },
 ];
 
 const SR = 44100;
@@ -264,6 +265,38 @@ const recipes: Record<DrumSoundId, { seconds: number; build: Recipe }> = {
     seconds: 0.4,
     build(ctx, out) {
       tom(ctx, out, 260, 170, 0.3);
+    },
+  },
+  cowbell: {
+    seconds: 0.45,
+    build(ctx, out) {
+      // Classic drum-machine cowbell: two square waves a minor-sixth-ish apart,
+      // band-passed, with a sharp hit that settles into a shorter ring.
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1100;
+      bp.Q.value = 1.4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.linearRampToValueAtTime(1, 0.001);
+      g.gain.exponentialRampToValueAtTime(0.35, 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, 0.42);
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = satCurve(1.5);
+      bp.connect(g).connect(shaper).connect(out);
+      for (const [f, amp] of [
+        [587, 0.6],
+        [845, 0.5],
+      ] as const) {
+        const o = ctx.createOscillator();
+        o.type = 'square';
+        o.frequency.value = f;
+        const og = ctx.createGain();
+        og.gain.value = amp;
+        o.connect(og).connect(bp);
+        o.start(0);
+        o.stop(0.45);
+      }
     },
   },
   shaker: {
