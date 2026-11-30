@@ -2,9 +2,14 @@ name: Build, test and deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, ccr-b7bdfd4a-8l2du2]
   pull_request:
   workflow_dispatch:
+
+# Only one Pages deployment at a time.
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -28,7 +33,7 @@ jobs:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
