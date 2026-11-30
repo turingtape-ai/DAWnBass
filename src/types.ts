@@ -2,7 +2,10 @@
 // Core data model for DAWnBass. Everything that can be saved lives here.
 // ---------------------------------------------------------------------------
 
-export type TrackKind = 'drum' | 'break' | 'bass' | 'sample';
+export type TrackKind = 'drum' | 'break' | 'bass' | 'sample' | 'fx';
+
+/** Built-in synthesized transition effects (FX tracks). */
+export type FxSoundId = 'riser' | 'downlifter' | 'impact' | 'subDrop' | 'reverseCrash';
 
 /** Built-in synthesized drum sounds. */
 export type DrumSoundId =
@@ -50,6 +53,17 @@ export interface Step {
   prob?: number;
   /** Tie: hold the note into the next step (bass) */
   tie?: boolean;
+  /** Ratchet: fire the step this many times within its length (2-4) */
+  roll?: number;
+  /** Per-step pitch offset in semitones (break/sample/drum tracks) */
+  pitch?: number;
+}
+
+/** Sidechain-style ducking: this track dips whenever `source` fires. */
+export interface Duck {
+  source: string; // track id
+  amount: number; // 0..1, how far the level dips
+  release: number; // seconds to recover
 }
 
 export interface Track {
@@ -77,6 +91,9 @@ export interface Track {
   /** Break tracks: number of equal slices the source is divided into */
   slices?: number;
   synth?: BassSynthParams;
+  /** FX tracks: how many bars a riser/downlifter lasts */
+  fxBars?: 1 | 2 | 4 | 8;
+  duck?: Duck;
 }
 
 export interface Pattern {

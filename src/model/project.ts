@@ -1,4 +1,4 @@
-import type { BassSynthType, DrumSoundId, FxSettings, Pattern, Project, TemplateId, Track } from '../types';
+import type { BassSynthType, DrumSoundId, FxSoundId, FxSettings, Pattern, Project, TemplateId, Track } from '../types';
 import { DEFAULT_BASS } from '../audio/bass';
 import { BUILTIN_BREAK_ID, BUILTIN_SAMPLES } from '../audio/library';
 import { applyLane, emptyPattern, parseLane } from './patterns';
@@ -21,6 +21,7 @@ export const TRACK_COLORS = {
   sub: '#9d7bff',
   reese: '#6d8cff',
   sample: '#b0b8c4',
+  fx: '#e0e6ff',
 };
 
 export const DEFAULT_FX: FxSettings = {
@@ -60,14 +61,19 @@ export function bassTrack(name: string, type: BassSynthType, color: string, extr
   return baseTrack({ name, kind: 'bass', source: type, color, synth: { ...DEFAULT_BASS[type] }, ...extra });
 }
 
+export function fxTrack(name: string, sound: FxSoundId = 'riser', extra: Partial<Track> = {}): Track {
+  return baseTrack({ name, kind: 'fx', source: sound, color: TRACK_COLORS.fx, fxBars: 4, gain: 0.7, reverbSend: 0.25, ...extra });
+}
+
 export function sampleTrack(name: string, source: string, extra: Partial<Track> = {}): Track {
   return baseTrack({ name, kind: 'sample', source, color: TRACK_COLORS.sample, ...extra });
 }
 
 /** The standard kit every template starts from. Track names are stable: tutorials refer to them. */
 export function standardTracks(): Track[] {
+  const kick = drumTrack('Kick', 'kick', TRACK_COLORS.kick, { gain: 0.9 });
   return [
-    drumTrack('Kick', 'kick', TRACK_COLORS.kick, { gain: 0.9 }),
+    kick,
     drumTrack('Snare', 'snare', TRACK_COLORS.snare, { gain: 0.85, reverbSend: 0.12 }),
     drumTrack('Hats', 'hatClosed', TRACK_COLORS.hats, { gain: 0.5, pan: 0.2 }),
     drumTrack('Open Hat', 'hatOpen', TRACK_COLORS.openHat, { gain: 0.45, pan: 0.25 }),
@@ -75,8 +81,9 @@ export function standardTracks(): Track[] {
     drumTrack('Crash', 'crash', TRACK_COLORS.crash, { gain: 0.5, reverbSend: 0.2 }),
     drumTrack('Cowbell', 'cowbell', TRACK_COLORS.cowbell, { gain: 0.5, pan: -0.2 }),
     breakTrack('Break'),
-    bassTrack('Sub', 'sub', TRACK_COLORS.sub, { gain: 0.9 }),
-    bassTrack('Reese', 'reese', TRACK_COLORS.reese, { gain: 0.55, cutoff: 6000 }),
+    bassTrack('Sub', 'sub', TRACK_COLORS.sub, { gain: 0.9, duck: { source: kick.id, amount: 0.45, release: 0.15 } }),
+    bassTrack('Reese', 'reese', TRACK_COLORS.reese, { gain: 0.55, cutoff: 6000, duck: { source: kick.id, amount: 0.3, release: 0.12 } }),
+    fxTrack('FX'),
   ];
 }
 
@@ -155,16 +162,20 @@ export function createProject(template: TemplateId = 'twoStep'): Project {
         { track: 'Sub', lane: 'x.t.t.t.t.x.t.t.', notes: [29, 32] },
       ]);
       P('Fill', [
-        { track: 'Break', lane: '0.1.2.3.4.5.6.7.' },
-        { track: 'Break', lane: '0.1.2.3.4.5.6.7.' },
+        { track: 'Break', lane: '0.1.2.3.4.5.7777' },
         { track: 'Kick', lane: 'x.........x.....' },
         { track: 'Snare', lane: '............xxxx' },
         { track: 'Sub', lane: 'x.t.t.t.t.t.t.t.', note: 29 },
+        { track: 'FX', lane: 'x...............' },
       ]);
-      // Fill replaces its break lane with a stutter of the last slices
-      const fill = patterns[2];
-      fill.steps[tracks.find((t) => t.name === 'Break')!.id] = parseLane('0.1.2.3.4.5.6.7.');
-      fill.steps[tracks.find((t) => t.name === 'Break')!.id] = parseLane('0.1.2.3.4.5.7777');
+      // The fill's riser is one bar long and lands on the impact that opens B.
+      tracks.find((t) => t.name === 'FX')!.fxBars = 1;
+      {
+        const impact = fxTrack('Impact', 'impact', { gain: 0.8 });
+        tracks.push(impact);
+        for (const pat of patterns) pat.steps[impact.id] = parseLane('................');
+        patterns[1].steps[impact.id] = parseLane('x...............');
+      }
       break;
     case 'liquid':
       P('A', [

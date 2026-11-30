@@ -4,6 +4,8 @@ import { sanitizeProject } from '../src/model/persistence';
 import { LESSONS } from '../src/tutorials/lessons';
 import { guessLoopBpm } from '../src/ui/samples';
 import { BREAKS } from '../src/audio/breakRender';
+import { FX_SOUNDS } from '../src/audio/fx';
+import { decodeShare, encodeShare, readShareFromHash, shareUrl } from '../src/model/share';
 import { DRUM_SOUNDS } from '../src/audio/drumSynth';
 import type { TemplateId } from '../src/types';
 
@@ -105,5 +107,47 @@ describe('break bank', () => {
   it('has a cowbell in the kit and in the standard tracks', () => {
     expect(DRUM_SOUNDS.some((d) => d.id === 'cowbell')).toBe(true);
     expect(createProject('blank').tracks.some((t) => t.name === 'Cowbell')).toBe(true);
+  });
+});
+
+describe('share links', () => {
+  it('round-trips a project through a compressed URL', async () => {
+    const p = createProject('neuro');
+    const payload = await encodeShare(p);
+    const url = shareUrl(payload, 'https://example.test/app/');
+    expect(url.length).toBeLessThan(4000);
+    const back = await decodeShare(readShareFromHash(new URL(url).hash)!);
+    expect(back.bpm).toBe(p.bpm);
+    expect(back.tracks.map((t) => t.name)).toEqual(p.tracks.map((t) => t.name));
+    for (const pat of p.patterns) {
+      const b = back.patterns.find((x) => x.id === pat.id)!;
+      for (const [k, lane] of Object.entries(pat.steps)) {
+        expect(b.steps[k].map((s) => [s.on, s.vel, s.note, s.slice, s.tie])).toEqual(lane.map((s) => [s.on, s.vel, s.note, s.slice, s.tie]));
+      }
+    }
+    expect(back.tracks.find((t) => t.name === 'Sub')?.duck?.source).toBe(back.tracks.find((t) => t.name === 'Kick')?.id);
+  });
+  it('ignores hashes without a payload', () => {
+    expect(readShareFromHash('#foo=bar')).toBeNull();
+    expect(readShareFromHash('')).toBeNull();
+  });
+});
+
+describe('fx and sidechain defaults', () => {
+  it('has five transition sounds and an FX lane in the kit', () => {
+    expect(FX_SOUNDS.map((f) => f.id)).toEqual(['riser', 'downlifter', 'impact', 'subDrop', 'reverseCrash']);
+    const p = createProject('blank');
+    expect(p.tracks.some((t) => t.kind === 'fx')).toBe(true);
+    const sub = p.tracks.find((t) => t.name === 'Sub')!;
+    expect(sub.duck?.source).toBe(p.tracks.find((t) => t.name === 'Kick')!.id);
+  });
+  it('amen jungle template uses a riser into an impact', () => {
+    const p = createProject('amenJungle');
+    const fx = p.tracks.find((t) => t.name === 'FX')!;
+    const impact = p.tracks.find((t) => t.name === 'Impact')!;
+    expect(fx.fxBars).toBe(1);
+    expect(p.patterns[2].steps[fx.id][0].on).toBe(true);
+    expect(p.patterns[1].steps[impact.id][0].on).toBe(true);
+    for (const pat of p.patterns) expect(pat.steps[impact.id]).toHaveLength(16);
   });
 });

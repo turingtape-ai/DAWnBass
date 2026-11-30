@@ -715,6 +715,16 @@ export const LESSONS: Lesson[] = [
       {
         type: 'text',
         md: p(
+          'The **FX** track is for transitions. Its sounds are synthesized live so their length follows your tempo:',
+          '- **Riser**: a noise sweep that builds for 1, 2, 4 or 8 bars. Place it so it ends exactly on the downbeat of the drop.',
+          '- **Impact** and **Sub drop**: put one of them on step 1 of the drop pattern to announce it.',
+          '- **Downlifter** and **Reverse crash**: the tension-release pair for the bars right after a drop or before a breakdown.',
+          'A classic build: an 8-bar riser, a snare roll using the **Roll** edit mode in the last bar (tap a snare step to make it fire 2, 3 or 4 times), then an impact on the first beat of the drop.',
+        ),
+      },
+      {
+        type: 'text',
+        md: p(
           'Two more habits from working producers. First, write the drop before the intro: once you know what you are building towards, the intro writes itself. Second, listen to the whole arrangement at least once without touching anything. Where you get bored is exactly where the tune needs a change.',
         ),
       },
@@ -888,8 +898,12 @@ export const LESSONS: Lesson[] = [
         md: p(
           'The kick and the sub both want the low end. Two solutions, used together or separately:',
           '- Make the kick **short**. Turn its decay down until it is a punch, not a boom. A short kick pokes through the sub and then gets out of the way.',
-          '- **Sidechain** the idea, if not the tool: duck the sub for a few milliseconds whenever the kick hits so the two never sound at the same instant. Even without a sidechain compressor you can fake it by not placing a sub note on the same step as a kick, or by starting the sub note one 16th after.',
+          '- **Sidechain** the sub to the kick: duck the sub for a few milliseconds whenever the kick hits so the two never sound at the same instant. DAWnBass does this with the **Sidechain** control in a track\'s settings (tap the track name in the Beat view): the Sub is already ducked by the Kick in every template. Turn Amount to zero and back while the loop plays to hear what it does, then try a longer Release for a pumping feel.',
         ),
+      },
+      {
+        type: 'tip',
+        md: 'Sidechain is not only for the sub. Ducking a pad or a Reese by the snare, lightly, makes drums feel louder without touching a fader.',
       },
       {
         type: 'theory',

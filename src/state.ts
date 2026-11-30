@@ -11,8 +11,8 @@ export interface UIState {
   playing: boolean;
   /** Last played step of the current pattern (for the playhead). */
   playhead: { patternId: string; step: number; songIndex: number } | null;
-  /** 'vel' edits velocities on tap, 'step' toggles steps. */
-  editMode: 'step' | 'vel';
+  /** 'step' toggles steps, 'vel' cycles velocity, 'roll' cycles ratchets. */
+  editMode: 'step' | 'vel' | 'roll';
   openLessonId: string | null;
   toast: string | null;
   loading: boolean;

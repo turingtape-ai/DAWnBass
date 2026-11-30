@@ -8,9 +8,11 @@ import { library } from './library';
 import { playBassNote } from './bass';
 import { SendFx } from './effects';
 import { DEFAULT_BASS } from './bass';
+import { playFx } from './fx';
 
 interface Channel {
   input: GainNode;
+  duck: GainNode;
   filter: BiquadFilterNode;
   gain: GainNode;
   pan: StereoPannerNode;
@@ -25,6 +27,7 @@ export class Engine {
   private channels = new Map<string, Channel>();
   private fx: SendFx;
   private lastBassHz = new Map<string, number>();
+  private duckState = new Map<string, { time: number; attack: number; release: number; depth: number }>();
   private project: Project | null = null;
   private previewGain: GainNode;
 
@@ -69,6 +72,7 @@ export class Engine {
   private makeChannel(): Channel {
     const ctx = this.ctx;
     const input = ctx.createGain();
+    const duck = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 20000;
@@ -76,10 +80,10 @@ export class Engine {
     const pan = ctx.createStereoPanner();
     const reverbSend = ctx.createGain();
     const delaySend = ctx.createGain();
-    input.connect(filter).connect(gain).connect(pan).connect(this.master);
+    input.connect(duck).connect(filter).connect(gain).connect(pan).connect(this.master);
     gain.connect(reverbSend).connect(this.fx.reverbIn);
     gain.connect(delaySend).connect(this.fx.delayIn);
-    return { input, filter, gain, pan, reverbSend, delaySend };
+    return { input, duck, filter, gain, pan, reverbSend, delaySend };
   }
 
   /** Push gain/pan/mute/solo/filter from the track into the graph. */
@@ -110,6 +114,7 @@ export class Engine {
   /** Reset per-track performance state (glide memory). */
   resetVoices(): void {
     this.lastBassHz.clear();
+    this.duckState.clear();
   }
 
   /**
@@ -122,17 +127,29 @@ export class Engine {
     if (!ch) return;
     if (step.prob !== undefined && step.prob < 1 && Math.random() > step.prob) return;
     const vel = Math.max(0, Math.min(1, step.vel));
+    // Ratchets: repeat the hit within the step, slightly softer each time.
+    const roll = track.kind === 'bass' || track.kind === 'fx' ? 1 : Math.max(1, Math.min(4, Math.round(step.roll ?? 1)));
+    for (let r = 0; r < roll; r++) {
+      const t = time + (r * stepDur) / roll;
+      const v = r === 0 ? vel : vel * (1 - 0.12 * r);
+      this.fireOnce(track, step, t, stepDur, holdSteps, bpm, v, ch);
+    }
+    this.applyDucking(track.id, time);
+  }
+
+  private fireOnce(track: Track, step: Step, time: number, stepDur: number, holdSteps: number, bpm: number, vel: number, ch: Channel): void {
+    const pitch = track.pitch + (step.pitch ?? 0);
     switch (track.kind) {
       case 'drum':
-        this.playBuffer(`drum:${track.source}`, ch.input, time, vel, track, 0, 1, false, undefined);
+        this.playBuffer(`drum:${track.source}`, ch.input, time, vel, track, pitch, 0, 1, false, undefined);
         break;
       case 'sample':
-        this.playBuffer(track.source, ch.input, time, vel, track, 0, 1, !!step.rev, bpm);
+        this.playBuffer(track.source, ch.input, time, vel, track, pitch, 0, 1, !!step.rev, bpm);
         break;
       case 'break': {
         const slices = Math.max(1, track.slices ?? 16);
         const idx = ((step.slice ?? 0) % slices + slices) % slices;
-        this.playBuffer(track.source, ch.input, time, vel, track, idx, slices, !!step.rev, bpm);
+        this.playBuffer(track.source, ch.input, time, vel, track, pitch, idx, slices, !!step.rev, bpm);
         break;
       }
       case 'bass': {
@@ -149,6 +166,45 @@ export class Engine {
         this.lastBassHz.set(track.id, hz);
         break;
       }
+      case 'fx':
+        playFx(this.ctx, ch.input, {
+          sound: track.source as import('../types').FxSoundId,
+          time,
+          bars: track.fxBars ?? 4,
+          bpm,
+          vel,
+          pitch,
+        });
+        break;
+    }
+  }
+
+  /** Dip every track that is sidechained to `sourceId`. */
+  private applyDucking(sourceId: string, time: number): void {
+    if (!this.project) return;
+    for (const t of this.project.tracks) {
+      const d = t.duck;
+      if (!d || d.source !== sourceId || d.amount <= 0) continue;
+      const ch = this.channels.get(t.id);
+      if (!ch) continue;
+      const g = ch.duck.gain;
+      const attack = 0.006;
+      const release = Math.max(0.02, d.release);
+      const depth = 1 - Math.min(0.98, d.amount);
+      // Ramps start from the previous automation event, so anchor the curve
+      // at `time` with the value the last duck would have reached by then.
+      const prev = this.duckState.get(t.id);
+      let startValue = 1;
+      if (prev) {
+        const dt = time - prev.time;
+        if (dt < prev.attack) startValue = 1 - (1 - prev.depth) * (dt / prev.attack);
+        else if (dt < prev.attack + prev.release) startValue = prev.depth + (1 - prev.depth) * ((dt - prev.attack) / prev.release);
+      }
+      g.cancelScheduledValues(time);
+      g.setValueAtTime(startValue, time);
+      g.linearRampToValueAtTime(depth, time + attack);
+      g.linearRampToValueAtTime(1, time + attack + release);
+      this.duckState.set(t.id, { time, attack, release, depth });
     }
   }
 
@@ -187,6 +243,7 @@ export class Engine {
     time: number,
     vel: number,
     track: Track,
+    pitch: number,
     sliceIndex: number,
     sliceCount: number,
     reverse: boolean,
@@ -196,7 +253,7 @@ export class Engine {
     if (!buf) return;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    let rate = Math.pow(2, track.pitch / 12);
+    let rate = Math.pow(2, pitch / 12);
     // Loops with a known tempo follow the project tempo (pitch-shift style,
     // the way a sampler or turntable would).
     const ref = this.project?.samples.find((s) => s.id === id);

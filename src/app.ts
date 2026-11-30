@@ -12,6 +12,7 @@ import { renderProject, encodeWav, downloadBlob } from './audio/exportWav';
 import { createProject, uid } from './model/project';
 import { applyLane, parseLane } from './model/patterns';
 import { sanitizeProject, projectToJson } from './model/persistence';
+import { decodeShare, encodeShare, readShareFromHash, shareUrl } from './model/share';
 
 export class App {
   readonly store: Store;
@@ -59,7 +60,24 @@ export class App {
         { undoable: false },
       );
     }
+    // A shared link opens the project it carries.
+    const shared = readShareFromHash();
+    if (shared) {
+      try {
+        const p = await decodeShare(shared);
+        this.store.replaceProject(p);
+        history.replaceState(null, '', location.pathname + location.search);
+        this.store.toast(`Opened shared project "${p.name}"`, 4000);
+      } catch (e) {
+        this.store.toast(`Could not open shared link: ${(e as Error).message}`, 5000);
+      }
+    }
     this.store.set({ loading: false });
+  }
+
+  /** Build a share URL for the current project. */
+  async shareLink(): Promise<string> {
+    return shareUrl(await encodeShare(this.project));
   }
 
   onPlayhead(fn: (e: StepEvent) => void): () => void {

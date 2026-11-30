@@ -48,6 +48,7 @@ export function renderTransport(app: App): HTMLElement {
     item('New from template…', () => openTemplateDialog(app)),
     item('Save project (.json)', () => app.saveProjectFile()),
     item('Load project…', () => pickFile('.json,application/json', (f) => app.loadProjectFile(f).catch((e) => app.store.toast(`Could not load: ${e.message}`)))),
+    item('Share link…', () => void openShareDialog(app)),
     item('Export WAV: song', () => void app.exportWav('song')),
     item('Export WAV: pattern ×4', () => void app.exportWav('pattern')),
     item('Reset everything', () => {
@@ -169,6 +170,45 @@ export function openTemplateDialog(app: App): void {
         ),
       ),
     ),
+  );
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) close();
+  });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+}
+
+export async function openShareDialog(app: App): Promise<void> {
+  const url = await app.shareLink();
+  const dlg = el('dialog', { class: 'dialog' }) as HTMLDialogElement;
+  const close = () => {
+    dlg.close();
+    dlg.remove();
+  };
+  const field = el('input', { type: 'text', value: url, readonly: true, class: 'share-url', 'aria-label': 'Share link' }) as HTMLInputElement;
+  const status = el('p', { class: 'muted' }, `${(url.length / 1024).toFixed(1)} kB link. Patterns, tracks and settings travel with it; imported samples do not.`);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      status.textContent = 'Copied to clipboard.';
+    } catch {
+      field.select();
+      status.textContent = 'Select the link and copy it.';
+    }
+  };
+  const canShare = typeof navigator.share === 'function';
+  dlg.append(
+    el('div', { class: 'dialog-head' }, el('h2', {}, 'Share this project'), button(icons.close, close, { class: 'icon-btn', 'aria-label': 'Close' })),
+    field,
+    el(
+      'div',
+      { class: 'row' },
+      canShare
+        ? button('Share…', () => void navigator.share({ title: `${app.project.name} · DAWnBass`, url }).catch(() => {}), { class: 'primary' })
+        : null,
+      button('Copy link', () => void copy(), { class: canShare ? '' : 'primary' }),
+    ),
+    status,
   );
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) close();

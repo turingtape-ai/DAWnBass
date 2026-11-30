@@ -257,3 +257,8 @@ button.small.on { background: var(--accent2); color: #062a20; }
 
 .back-to-lesson { position: fixed; right: 12px; bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom)); z-index: 90; background: #9d7bff; color: #120a2a; border: 0; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border-radius: 99px; padding: 10px 16px; }
 @media (min-width: 900px) { .back-to-lesson { bottom: 24px; right: 24px; } }
+
+.sidechain { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
+.sidechain .slider { min-width: 130px; }
+.fx-controls { display: inline-flex; gap: 6px; }
+.share-url { width: 100%; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

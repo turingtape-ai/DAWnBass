@@ -3,7 +3,8 @@ import type { DrumSoundId, Pattern, Step, Track } from '../types';
 import { STEPS_PER_BAR } from '../types';
 import { DRUM_SOUNDS } from '../audio/drumSynth';
 import { noteName } from '../audio/bass';
-import { bassTrack, breakTrack, drumTrack, sampleTrack, TRACK_COLORS } from '../model/project';
+import { bassTrack, breakTrack, drumTrack, fxTrack, sampleTrack, TRACK_COLORS } from '../model/project';
+import { FX_SOUNDS } from '../audio/fx';
 import { clearLane, duplicatePattern, emptyPattern, resizePattern, shiftLane } from '../model/patterns';
 import { button, el, icons, select, slider, toggle } from './dom';
 
@@ -85,8 +86,11 @@ function deletePattern(app: App, pat: Pattern) {
 function cellLabel(track: Track, s: Step): string {
   if (!s.on) return s.tie ? '–' : '';
   if (track.kind === 'bass') return s.note !== undefined ? noteName(s.note) : '';
-  if (track.kind === 'break') return `${(s.slice ?? 0) + 1}${s.rev ? 'r' : ''}`;
-  return '';
+  const roll = s.roll && s.roll > 1 ? `×${s.roll}` : '';
+  const pitch = s.pitch ? (s.pitch > 0 ? `+${s.pitch}` : String(s.pitch)) : '';
+  if (track.kind === 'break') return `${(s.slice ?? 0) + 1}${s.rev ? 'r' : ''}${pitch}${roll}`;
+  if (track.kind === 'fx') return FX_SOUNDS.find((f) => f.id === track.source)?.name.slice(0, 3) ?? '';
+  return roll || pitch;
 }
 
 export interface LaneOptions {
@@ -144,6 +148,7 @@ export function renderBeatView(app: App): HTMLElement {
     button('Break', () => app.addTrack(breakTrack(`Break ${p.tracks.filter((t) => t.kind === 'break').length + 1}`)), { class: 'small' }),
     button('Bass', () => app.addTrack(bassTrack(`Bass ${p.tracks.filter((t) => t.kind === 'bass').length + 1}`, 'reese', TRACK_COLORS.reese)), { class: 'small' }),
     button('Sample', () => addSample(app), { class: 'small' }),
+    button('FX', () => app.addTrack(fxTrack(`FX ${p.tracks.filter((t) => t.kind === 'fx').length + 1}`)), { class: 'small', title: 'Risers, impacts, sub drops' }),
   );
 
   return el(
@@ -156,7 +161,8 @@ export function renderBeatView(app: App): HTMLElement {
       el('span', { class: 'muted' }, 'Tap:'),
       toggle('Toggle step', s.editMode === 'step', () => app.store.set({ editMode: 'step' }), 'small'),
       toggle('Cycle velocity', s.editMode === 'vel', () => app.store.set({ editMode: 'vel' }), 'small'),
-      el('span', { class: 'hint muted' }, 'Tap a track name for its settings. Dim cells are softer (ghost) hits.'),
+      toggle('Roll ×2 ×3 ×4', s.editMode === 'roll', () => app.store.set({ editMode: 'roll' }), 'small'),
+      el('span', { class: 'hint muted' }, s.editMode === 'roll' ? 'Tap a step to make it fire 2, 3 or 4 times (snare rolls, hat ratchets).' : 'Tap a track name for its settings. Dim cells are softer (ghost) hits.'),
       el(
         'div',
         { class: 'mobile-only swing-inline' },
@@ -180,6 +186,17 @@ export function renderBeatView(app: App): HTMLElement {
 
 function tapStep(app: App, pat: Pattern, track: Track, i: number, step: Step) {
   const mode = app.store.state.editMode;
+  if (mode === 'roll' && track.kind !== 'bass' && track.kind !== 'fx') {
+    if (!step.on) {
+      app.setStep(pat.id, track.id, i, { on: true, vel: 1, tie: false, roll: 2, ...defaultsFor(track, pat, i) });
+      app.preview(track, { on: true, vel: 1, roll: 2, ...defaultsFor(track, pat, i) });
+      return;
+    }
+    const next = (step.roll ?? 1) >= 4 ? 1 : (step.roll ?? 1) + 1;
+    app.setStep(pat.id, track.id, i, { roll: next });
+    app.preview(track, { ...step, roll: next });
+    return;
+  }
   if (mode === 'vel') {
     if (!step.on) {
       app.setStep(pat.id, track.id, i, { on: true, vel: 1, tie: false, ...defaultsFor(track, pat, i) });
@@ -289,7 +306,51 @@ export function renderTrackPanel(app: App, track: Track, pat: Pattern): HTMLElem
             (v) => c({ source: v }),
             { 'aria-label': 'Sample source' },
           )
-        : el('span', { class: 'muted' }, 'Edit the synth in the Bass view');
+        : track.kind === 'fx'
+          ? el(
+              'span',
+              { class: 'fx-controls' },
+              select(
+                track.source,
+                FX_SOUNDS.map((f) => ({ value: f.id, label: f.name })),
+                (v) => {
+                  c({ source: v });
+                  app.preview({ ...track, source: v });
+                },
+                { 'aria-label': 'Effect sound' },
+              ),
+              FX_SOUNDS.find((f) => f.id === track.source)?.usesBars
+                ? select(
+                    String(track.fxBars ?? 4),
+                    [1, 2, 4, 8].map((n) => ({ value: String(n), label: `${n} bar${n > 1 ? 's' : ''}` })),
+                    (v) => c({ fxBars: Number(v) as 1 | 2 | 4 | 8 }),
+                    { 'aria-label': 'Effect length' },
+                  )
+                : null,
+            )
+          : el('span', { class: 'muted' }, 'Edit the synth in the Bass view');
+  const others = app.project.tracks.filter((t) => t.id !== track.id && t.kind !== 'fx');
+  const duck = track.duck;
+  const sidechain =
+    track.kind === 'fx'
+      ? null
+      : el(
+          'div',
+          { class: 'sidechain' },
+          el('span', { class: 'muted' }, 'Sidechain: duck when'),
+          select(
+            duck?.source ?? '',
+            [{ value: '', label: 'nothing' }, ...others.map((t) => ({ value: t.id, label: `${t.name} hits` }))],
+            (v) => c({ duck: v ? { source: v, amount: duck?.amount ?? 0.45, release: duck?.release ?? 0.15 } : undefined }),
+            { 'aria-label': 'Sidechain source' },
+          ),
+          duck
+            ? slider({ label: 'Amount', min: 0, max: 1, value: duck.amount, compact: true, format: pct, onInput: (v) => q({ duck: { ...duck, amount: v } }), onChange: (v) => c({ duck: { ...duck, amount: v } }) })
+            : null,
+          duck
+            ? slider({ label: 'Release', min: 0.02, max: 0.6, value: duck.release, compact: true, format: (v) => `${Math.round(v * 1000)} ms`, onInput: (v) => q({ duck: { ...duck, release: v } }), onChange: (v) => c({ duck: { ...duck, release: v } }) })
+            : null,
+        );
 
   return el(
     'div',
@@ -312,13 +373,14 @@ export function renderTrackPanel(app: App, track: Track, pat: Pattern): HTMLElem
       slider({ label: 'Volume', min: 0, max: 1.5, value: track.gain, format: pct, onInput: (v) => q({ gain: v }), onChange: (v) => c({ gain: v }) }),
       slider({ label: 'Pan', min: -1, max: 1, value: track.pan, format: panFmt, onInput: (v) => q({ pan: v }), onChange: (v) => c({ pan: v }) }),
       slider({ label: 'Pitch', min: -24, max: 24, step: 1, value: track.pitch, format: (v) => `${v > 0 ? '+' : ''}${v} st`, onInput: (v) => q({ pitch: v }), onChange: (v) => c({ pitch: v }) }),
-      track.kind !== 'bass'
+      track.kind !== 'bass' && track.kind !== 'fx'
         ? slider({ label: 'Decay', min: 0, max: 1, value: track.decay, format: pct, onInput: (v) => q({ decay: v }), onChange: (v) => c({ decay: v }) })
         : null,
       slider({ label: 'Low-pass', min: 60, max: 20000, log: true, value: track.cutoff, format: hz, onInput: (v) => q({ cutoff: v }), onChange: (v) => c({ cutoff: v }) }),
       slider({ label: 'Reverb', min: 0, max: 1, value: track.reverbSend, format: pct, onInput: (v) => q({ reverbSend: v }), onChange: (v) => c({ reverbSend: v }) }),
       slider({ label: 'Delay', min: 0, max: 1, value: track.delaySend, format: pct, onInput: (v) => q({ delaySend: v }), onChange: (v) => c({ delaySend: v }) }),
     ),
+    sidechain,
   );
 }
 
